@@ -1,0 +1,6 @@
+{
+  "name": "glance",
+  "version": "0.2.0",
+  "description": "A calm strip above the prompt: usage in plain words, a model router that says why, an advisor selector, fresh-start advice and matching skills; plus model and size on agent rows",
+  "types": "./types/index.d.ts"
+}
