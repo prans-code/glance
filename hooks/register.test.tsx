@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { addLesson, advisorFor, judgeContext, matchSkills, parseJudge, recordSkill, relatedLessons, route, ruleTier, stepUp, tallyText, tierForForce, toSkill } from './register'
+import { addLesson, advisorFor, judgeContext, matchSkills, parseJudge, quickTier, recordSkill, relatedLessons, route, ruleTier, stepUp, tallyText, tierForForce, toSkill } from './register'
 
 const BAND = {
   plugin: 'glance',
@@ -351,7 +351,7 @@ test('no Fable button when the account cannot use it', async ($, on) => {
   await ui.unmount()
 })
 
-test('advisor selector: hidden without /advisor; Auto turns on Opus for hard work on Sonnet', async ($, on) => {
+test('advisor selector: hidden without /advisor; it is only changed by your pick, never per message', async ($, on) => {
   const ran: string[] = []
   engine(on, { advisor: true, ran, judge: 'complex | multi-step plan', fiveHour: 90 })
   on('turn.start', (_: unknown, e: any) => ({ turnId: e.turnId }))
@@ -360,13 +360,38 @@ test('advisor selector: hidden without /advisor; Auto turns on Opus for hard wor
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   expect(await ui.find({ type: 'Text', text: /^ADVISOR$/ })).toBeTruthy()
   await turn($, 'Plan the whole rebuild of the reports page', 't1')
-  // Allowance at 90%: complex work goes to Sonnet, so an Opus advisor helps it.
+  // Auto no longer switches the advisor on a hard message: it stays as it was.
+  expect(ran).not.toContain('advisor opus')
+  expect(await ui.find({ type: 'Text', text: /^off now$/ })).toBeTruthy()
+  // Your own pick still works.
+  await ui.press({ key: 'advisor-pick' })
+  await ui.press({ key: 'ad-opus' })
   expect(ran).toContain('advisor opus')
   expect(await ui.find({ type: 'Text', text: /^Opus on$/ })).toBeTruthy()
   await ui.press({ key: 'advisor-pick' })
   await ui.press({ key: 'ad-off' })
   expect(ran).toContain('advisor off')
   await ui.unmount()
+})
+
+test('a bare greeting or thanks is handled by rules, with no Haiku call', async ($, on) => {
+  const prompts: string[] = []
+  engine(on, { judge: 'complex | should not be used', prompts })
+  on('turn.start', (_: unknown, e: any) => ({ turnId: e.turnId }))
+  on('turn.step', stepStub)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await turn($, 'thanks!', 't1')
+  expect(prompts).toHaveLength(0)
+  // A longer message still goes to Haiku.
+  await turn($, 'thanks, now plan the export feature', 't2')
+  expect(prompts.length).toBeGreaterThan(0)
+})
+
+test('quickTier: only a whole greeting or thanks; approvals like ok still go to the judge', () => {
+  expect(quickTier('thanks!')).toBe('trivial')
+  expect(quickTier('Hello')).toBe('trivial')
+  expect(quickTier('ok')).toBe(null)
+  expect(quickTier('ok, now plan x')).toBe(null)
 })
 
 test('no advisor selector when this Claude Code lacks /advisor', async ($, on) => {
