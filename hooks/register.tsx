@@ -193,6 +193,12 @@ When past corrections from this user are given, follow them for similar requests
 // Free fallback when the Haiku call fails.
 const ROUTINE = /\b(fix (a |the )?typo|rename|reformat|format|translate|summari[sz]e|shorten|proofread|spell ?check|list|convert|tidy|clean up|move|copy|delete|count|what is|quick question)\b/i
 const HEAVY = /\b(plan|strategy|architect|design|research|analy[sz]e|compare|decide|debug|why does|root cause|business model|review|build|implement)\b/i
+// Pure: only a whole message that is a greeting or thanks. "ok" and "yes" are
+// left out: they approve a step, so they depend on the conversation.
+export function quickTier(text: string): Tier | null {
+  return /^(thanks|thank you|thx|cheers|hi|hello|hey)[\s!.]*$/i.test(text.trim()) ? 'trivial' : null
+}
+
 export function ruleTier(text: string): Tier {
   const t = text.trim()
   if (HEAVY.test(t)) return 'complex'
@@ -296,6 +302,9 @@ async function judge(
   lessons: readonly Lesson[] = [],
   withChat = true,
 ): Promise<{ tier: Tier; reason: string; by: 'haiku' | 'rules'; isWeak: boolean; learned: boolean }> {
+  // Rules first: a bare greeting or thanks needs no model call.
+  const quick = quickTier(text)
+  if (quick) return { tier: quick, reason: 'a greeting or thanks', by: 'rules', isWeak: false, learned: false }
   let context = ''
   try {
     if (!withChat) throw new Error('no chat context wanted')
@@ -1110,13 +1119,13 @@ export const register: Register = on => {
     if (!e.agentId && e.text.trim()) {
       const r = await read($, routerA)
       const adv = await read($, advisorA)
-      const advisorAuto = adv.isAvailable && adv.mode === 'auto'
-      if (r.mode !== 'paused' || advisorAuto) {
-        const needsJudge = r.mode === 'auto' || advisorAuto
+      // The advisor is no longer switched per message (it is deprecated in Claude Code):
+      // it stays as you last set it, so only the router needs a judge.
+      if (r.mode !== 'paused') {
+        const needsJudge = r.mode === 'auto'
         await update($, routerA, x => ({ ...x, isJudging: needsJudge }))
         const u = await read($, usageA)
         const now = await $.clock.now()
-        const fableOk = await read($, fableOkA)
         const work = (async (): Promise<Decision | null> => {
           const ctxTokens = u?.contextTokens ?? 0
           const previous = lastJudged
@@ -1136,12 +1145,7 @@ export const register: Register = on => {
             isPaceTight: paceHint(u, now) !== null,
             force: r.mode === 'force' ? r.force : '',
           })
-          // When the router is off, the reply's model is whatever the picker says.
-          const working: ModelName = r.mode === 'paused' ? (asModel(await $.session.model()) ?? 'Sonnet') : pick.model
-          const advisor = adv.isAvailable
-            ? advisorFor({ mode: adv.mode, tier, model: working, current: adv.current, contextTokens: ctxTokens, fableOk })
-            : ''
-          if (adv.isAvailable && adv.mode === 'auto') await applyAdvisor($, advisor)
+          const advisor: AdvisorModel = adv.isAvailable ? adv.current : ''
           if (r.mode === 'paused') {
             await update($, routerA, x => ({ ...x, isJudging: false }))
             return null
