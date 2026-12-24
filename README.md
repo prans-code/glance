@@ -28,4 +28,4 @@ Mods use Claude Code's early-access plugin API, so a Claude Code update can brea
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE).
+All rights reserved. You may read the code and run an unmodified copy for your own personal use, but not copy, change or redistribute it. See [LICENSE](LICENSE).
