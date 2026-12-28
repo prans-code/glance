@@ -20,12 +20,12 @@ Glance is a personal add-on for Claude Code that draws a strip above the message
 
 From top to bottom: usage, the router's rules (`route`), the advisor, the judge that rates each message, lessons, the weekly self-check, the Fable check, advice, skill matching, the "Current state" note, and drawing. `register` at the end connects all of it to Claude Code's events.
 
-- **Choosing a model:** when a turn starts, a short Haiku call rates the message. If Haiku does not answer, simple word rules do. `route` turns the rating into a model and effort, which then apply to every step of that turn.
+- **Choosing a model:** on Auto, a short Haiku call rates the message when a turn starts. Plain greetings and thanks skip it, and so does a forced or paused router. If Haiku does not answer, simple word rules do. `route` turns the rating into a model and effort, which then apply to every step of that turn.
 - **To change what each kind of task gets,** edit `PICK`. To change how messages are rated, edit `JUDGE_SYSTEM`.
 
 ## What it keeps
 
-Settings and lessons are saved in Claude Code's own store on the user's computer, not in this folder. A lesson holds up to 300 characters of the message it came from, and at most 40 lessons are kept. Rating a message sends it, with some of the recent chat, to Haiku through the user's own Claude account.
+Settings and lessons are saved in Claude Code's own store on the user's computer, not in this folder. A lesson holds up to 300 characters of the message it came from, and at most 40 lessons are kept. On Auto, rating a message sends it, with some of the recent chat, to Haiku through the user's own Claude account. Once a week, the self-check sends the saved lessons the same way, without any chat.
 
 ## Making a change
 
